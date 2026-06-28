@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download BTC-USD historical price data from Yahoo Finance."""
+"""Download Yahoo Finance historical price data for the BTC MVP."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 
-YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/BTC-USD"
+YAHOO_CHART_BASE_URL = "https://query1.finance.yahoo.com/v8/finance/chart"
 SCRIPT_DIR = Path(__file__).resolve().parent
 
 
@@ -36,7 +36,7 @@ def output_path(value: str) -> Path:
     return path
 
 
-def build_url(start: date, end: date, interval: str) -> str:
+def build_url(ticker: str, start: date, end: date, interval: str) -> str:
     # Yahoo treats period2 as exclusive, so the end date is included by adding one day.
     exclusive_end = date.fromordinal(end.toordinal() + 1)
     params = {
@@ -46,11 +46,11 @@ def build_url(start: date, end: date, interval: str) -> str:
         "includePrePost": "false",
         "events": "history",
     }
-    return f"{YAHOO_CHART_URL}?{urlencode(params)}"
+    return f"{YAHOO_CHART_BASE_URL}/{ticker}?{urlencode(params)}"
 
 
 def download_csv(url: str) -> list[list[str]]:
-    request = Request(url, headers={"User-Agent": "btc-data-downloader/1.0"})
+    request = Request(url, headers={"User-Agent": "btc-mvp-yahoo-downloader/1.0"})
     with urlopen(request, timeout=30) as response:
         text = response.read().decode("utf-8")
     data = json.loads(text)
@@ -86,7 +86,9 @@ def download_csv(url: str) -> list[list[str]]:
     return rows
 
 
-def value_at(container: dict[str, list[object]], key: str, index: int, default: object = "") -> object:
+def value_at(
+    container: dict[str, list[object]], key: str, index: int, default: object = ""
+) -> object:
     values = container.get(key) or []
     if index >= len(values) or values[index] is None:
         return default
@@ -102,7 +104,12 @@ def write_csv(rows: list[list[str]], path: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Download BTC-USD historical data from Yahoo Finance."
+        description="Download historical data from Yahoo Finance."
+    )
+    parser.add_argument(
+        "--ticker",
+        default="BTC-USD",
+        help="Yahoo Finance ticker, such as BTC-USD or SPY.",
     )
     parser.add_argument("--start", type=parse_date, default=parse_date("2014-09-17"))
     parser.add_argument("--end", type=parse_date, default=date.today())
@@ -115,7 +122,7 @@ def main() -> int:
     parser.add_argument(
         "--output",
         type=output_path,
-        default=output_path("data/btc_usd.csv"),
+        default=None,
         help="CSV path relative to the btc folder.",
     )
     args = parser.parse_args()
@@ -123,7 +130,11 @@ def main() -> int:
     if args.end < args.start:
         parser.error("--end must be on or after --start")
 
-    url = build_url(args.start, args.end, args.interval)
+    if args.output is None:
+        safe_ticker = args.ticker.lower().replace("-", "_").replace("^", "")
+        args.output = output_path(f"data/{safe_ticker}.csv")
+
+    url = build_url(args.ticker, args.start, args.end, args.interval)
     rows = download_csv(url)
     if len(rows) <= 1:
         raise RuntimeError("Yahoo Finance returned no price rows")
