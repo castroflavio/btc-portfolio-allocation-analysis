@@ -67,6 +67,49 @@ def cvar(values: list[float], pct: float) -> float:
     return mean(tail) if tail else threshold
 
 
+def average_ranks(values: list[float]) -> list[float]:
+    """Return 1-based ranks with ties resolved to their average rank."""
+    order = sorted(range(len(values)), key=lambda index: values[index])
+    ranks = [0.0] * len(values)
+    position = 0
+    while position < len(order):
+        end = position
+        while end + 1 < len(order) and values[order[end + 1]] == values[order[position]]:
+            end += 1
+        average_rank = (position + end) / 2.0 + 1.0
+        for index in order[position : end + 1]:
+            ranks[index] = average_rank
+        position = end + 1
+    return ranks
+
+
+def pearson_correlation(left: list[float], right: list[float]) -> float:
+    if len(left) != len(right):
+        raise ValueError("series must have the same length")
+    if len(left) < 2:
+        return 0.0
+
+    left_mean = mean(left)
+    right_mean = mean(right)
+    covariance = sum(
+        (l - left_mean) * (r - right_mean) for l, r in zip(left, right)
+    )
+    left_var = sum((l - left_mean) ** 2 for l in left)
+    right_var = sum((r - right_mean) ** 2 for r in right)
+    if left_var == 0.0 or right_var == 0.0:
+        return 0.0
+    return covariance / sqrt(left_var * right_var)
+
+
+def spearman_correlation(left: list[float], right: list[float]) -> float:
+    """Rank correlation: Pearson on average ranks (handles ties)."""
+    if len(left) != len(right):
+        raise ValueError("series must have the same length")
+    if len(left) < 2:
+        return 0.0
+    return pearson_correlation(average_ranks(left), average_ranks(right))
+
+
 def daily_returns_from_path(path: list[WealthPoint], starting_wealth: float) -> list[float]:
     if starting_wealth <= 0:
         raise ValueError("starting_wealth must be positive")

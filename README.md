@@ -22,7 +22,7 @@ Must have:
 
 - Yahoo Finance adjusted-close inputs for BTC-USD and SPY.
 - Optional comparison assets from local CSVs; current Yahoo-backed comparison
-  assets include ETH-USD, XRP-USD, SGOL, BND, and SHY.
+  assets are ETH-USD, XRP-USD, and SGOL (gold proxy).
 - Common-date alignment across BTC and SPY.
 - Daily return calculation.
 - Annual-rebalanced SPY/BTC split allocation ladder, where the BTC share is
@@ -32,22 +32,31 @@ Must have:
   Sharpe ratio, and benchmark-relative metrics.
 - Initial time period (`09/17/14` to `12/06/24`) and total time period
   (`09/17/14` to `06/26/26`) comparison views.
-- Legacy-style horizon percentile tables for 1y, 2y, 3y, 5y, and 7y
-  windows.
-- Horizon percentile charts for 10th percentile and median annualized returns
-  across BTC, ETH, XRP, SPY, and SGOL.
-- Mixed portfolio Sharpe comparison for 100% assets, 60/40, 80/20, and selected
-  SPY/BTC split portfolios.
-- Rolling return CDF charts for 1y, 3y, and 5y horizons across the initial and
-  total time periods.
+- Mixed portfolio Sharpe comparison across SPY-core BTC sleeves, a SPY/gold mix,
+  a SPY/BTC/gold three-way, and crypto baskets (each aligned over its own
+  holdings' shared history).
+- Legacy replication of the "Why I'm Not a Bitcoin Maximalist" article:
+  the five percentile (1%/5%/10%/30%/50%) annualized-return panels stacked in one
+  figure across 1Y, 2Y, 30M, 3Y, 5Y, 7Y calendar horizons, plus "A Minus B"
+  difference charts (SPY-Gold, BTC-SPY, BTC-Gold).
+- Pairwise same-window co-movement: Spearman rank-correlation heatmaps and a
+  tail-decile conditional-return heatmap (the article's requested fix for
+  comparing non-overlapping percentile slices).
+- Conditional monthly-return heatmaps: per conditioning asset, the mean monthly
+  return of every asset given the conditioning asset's return bucket (SPY/SGOL
+  use tighter buckets).
+- Weekly non-overlapping co-movement and conditional-return heatmaps, saved as
+  additional files so the existing monthly/daily heatmaps remain intact.
+- 5-year outcome fan charts (median + 5/25/75/95 bands) for the SPY/BTC/SGOL
+  mixes, individually and overlaid for comparison.
+- Rolling return CDF charts for 1y, 3y, and 5y horizons on a log growth-multiple
+  x-axis capped at 0.5x-5x, across the initial and total time periods.
 - CSV, Markdown, and SVG chart outputs that make assumptions explicit.
 
 Nice to have after this MVP:
 
 - CPI source and real-return outputs.
-- Gold, bonds, cash/T-bills, ETH, and XRP.
-- Legacy percentile replication.
-- Full paired comparisons.
+- Cash/T-bills and a wider asset universe.
 - Contributions, withdrawals, and shortfall profiles.
 - Bootstrap sequence-risk analysis.
 - Stress and impairment tests.
@@ -79,22 +88,40 @@ Outputs are written to `outputs/`, including:
 - `mvp_periods.csv`
 - `mvp_period_concentration.csv`
 - `mvp_horizon_percentiles.csv`
+- `mvp_legacy_percentiles.csv`
 - `mvp_mixed_portfolio_sharpe.csv`
+- `mvp_pair_correlations.csv`
+- `mvp_tail_comovement.csv`
+- `mvp_weekly_pair_correlations.csv`
+- `mvp_weekly_tail_comovement.csv`
+- `mvp_conditional_returns.csv`
+- `mvp_conditional_weekly_returns.csv`
+- `mvp_fan_5y.csv`
 - `mvp_report.md`
-- `mvp_total_return.svg`
-- `mvp_downside_risk.svg`
-- `mvp_spy_relative.svg`
-- `mvp_sharpe.svg`
-- `mvp_horizon_p10_initial_time_period.svg`
-- `mvp_horizon_median_initial_time_period.svg`
-- `mvp_horizon_p10_total_time_period.svg`
-- `mvp_horizon_median_total_time_period.svg`
-- `mvp_cdf_1y_initial_time_period.svg`
-- `mvp_cdf_3y_initial_time_period.svg`
-- `mvp_cdf_5y_initial_time_period.svg`
-- `mvp_cdf_1y_total_time_period.svg`
-- `mvp_cdf_3y_total_time_period.svg`
-- `mvp_cdf_5y_total_time_period.svg`
+- `mvp_total_return.svg`, `mvp_downside_risk.svg`, `mvp_spy_relative.svg`,
+  `mvp_sharpe.svg`, `mvp_mixed_sharpe.svg`
+- `mvp_horizon_p10_{initial,total}_time_period.svg`
+- `mvp_horizon_median.svg` (both periods on one chart: initial solid, total dotted)
+- `mvp_legacy_percentile_panels.svg` (article Part 1: all five percentile panels
+  stacked)
+- `mvp_legacy_diff_{spy_minus_sgol,btc_minus_spy,btc_minus_sgol}.svg`
+  (article Part 2 difference charts)
+- `mvp_cdf_{1y,3y,5y}_{initial,total}_time_period.svg` (log growth-multiple axis,
+  capped 0.5x-5x)
+- `mvp_corr_heatmap_{1y,3y}_{initial,total}_time_period.svg` plus
+  `mvp_corr_heatmap_core3_{1y,3y}_total_time_period.svg` (BTC/SPY/SGOL back to 2014)
+- `mvp_tail_comovement_{1y,3y}_{initial,total}_time_period.svg` plus
+  `mvp_tail_comovement_core3_{1y,3y}_total_time_period.svg`
+- `mvp_conditional_{btc_usd,eth_usd,xrp_usd,spy,sgol}.svg` (conditional monthly
+  return heatmaps; SPY/SGOL use tighter buckets) plus
+  `mvp_conditional_{btc_usd,spy,sgol}_core3.svg` (BTC/SPY/SGOL back to 2014)
+- `mvp_corr_heatmap_weekly_{initial,total}_time_period.svg` and
+  `mvp_tail_comovement_weekly_{initial,total}_time_period.svg` plus `_core3`
+  total-period variants
+- `mvp_conditional_weekly_{btc_usd,eth_usd,xrp_usd,spy,sgol}.svg` plus
+  `mvp_conditional_weekly_{btc_usd,spy,sgol}_core3.svg`
+- `mvp_fan_5y_{90_5_5,80_10_10,70_15_15}.svg` and `mvp_fan_5y_compare.svg`
+  (5-year outcome fans for the SPY/BTC/SGOL mixes)
 
 ## How The Code Works
 

@@ -23,7 +23,7 @@ reporting shape before expanding into the full methodology.
 | Project description | Done | `README.md` describes guardrails, MVP scope, and run commands. |
 | Yahoo BTC data downloader | Done | `download_btc_yahoo.py --ticker BTC-USD` writes `data/btc_usd.csv`. |
 | Yahoo SPY data downloader | Done | `download_btc_yahoo.py --ticker SPY` writes `data/spy.csv`. |
-| Yahoo comparison asset downloads | Done | ETH-USD, XRP-USD, SGOL, BND, and SHY CSVs are supported by the same downloader. |
+| Yahoo comparison asset downloads | Done | ETH-USD, XRP-USD, and SGOL CSVs are supported by the same downloader. (BND/SHY dropped from comparisons.) |
 | General ticker download support | Done | Downloader accepts `--ticker` and writes a ticker-derived CSV path. |
 | BTC adjusted-close input | Done | `src/btc_analysis/data.py` loads Yahoo `Adj Close` for BTC-USD. |
 | SPY adjusted-close input | Done | `src/btc_analysis/data.py` loads Yahoo `Adj Close` for SPY. |
@@ -49,8 +49,13 @@ reporting shape before expanding into the full methodology.
 | Legacy-style horizon percentiles | Done | Outputs rolling horizons for 1y, 2y, 3y, 5y, and 7y with p1, p5, p10, p30, and p50. The 3m and 6m holding periods were removed from the MVP. |
 | Expanded asset horizon comparison | Done | Horizon percentile CSV and charts include BTC-USD, ETH-USD, XRP-USD, SPY, and SGOL when local CSVs are present. |
 | Local CSV asset extension | Done | `--extra-asset TICKER:NAME:CSV_PATH:PRICE_COLUMN` can add another local price series without changing portfolio code. |
-| Mixed portfolio Sharpe comparison | Done | Outputs 100% assets, 60/40, 80/20, and selected SPY/BTC split portfolio Sharpe ratios. |
-| Rolling return CDF charts | Done | Outputs 1y, 3y, and 5y return CDFs for the initial and total time periods. |
+| Mixed portfolio Sharpe comparison | Done | Outputs SPY-core BTC sleeves (5/10/20/30/40%), 100% assets, a SPY/gold mix, a SPY/BTC/gold three-way, and crypto baskets; each portfolio aligns over its own holdings' shared history. |
+| Legacy percentile replication | Done | Reproduces the article Part 1 (per-percentile asset bars, 3M-7Y calendar horizons) and Part 2 (SPY-Gold, BTC-SPY, BTC-Gold difference charts) in `mvp_legacy_*` outputs. |
+| Full paired comparisons | Done | Same-window Spearman correlation heatmaps (`mvp_corr_heatmap_*`) and tail-decile conditional-return heatmaps (`mvp_tail_comovement_*`) compare every asset pair over identical windows. |
+| Conditional return heatmaps | Done | `mvp_conditional_<asset>.svg` buckets each asset's monthly return and shows every asset's mean return per bucket; SPY/SGOL use tighter buckets. |
+| Weekly non-overlapping heatmaps | Done | Added `mvp_corr_heatmap_weekly*`, `mvp_tail_comovement_weekly*`, and `mvp_conditional_weekly_*` outputs without replacing existing monthly/daily heatmaps. |
+| 5-year outcome fans | Done | `mvp_fan_5y_*` show median + 5/25/75/95 bands of a 5-year hold for 90/5/5, 80/10/10, 70/15/15 SPY/BTC/SGOL across all historical rolling windows; `mvp_fan_5y_compare.svg` overlays them. |
+| Rolling return CDF charts | Done | Outputs 1y, 3y, and 5y return CDFs for the initial and total time periods on a log growth-multiple x-axis. |
 | CSV output | Done | Writes `outputs/mvp_concentration_table.csv` and `outputs/mvp_data_sources.csv`. |
 | Markdown report output | Done | Writes `outputs/mvp_report.md`. |
 | SVG chart output | Done | Writes SPY/BTC split allocation charts for total return, downside risk, SPY-relative total return, and Sharpe with initial and total periods shown together. |
@@ -61,9 +66,8 @@ reporting shape before expanding into the full methodology.
 
 | Feature | Status | Reason |
 |---|---:|---|
-| Broader asset universe | Partial | ETH, XRP, gold proxy SGOL, bond proxy BND, and short Treasury proxy SHY are loaded from Yahoo CSVs. More sources require approval. |
-| Legacy percentile replication | Deferred | Important next milestone after the first concentration MVP. |
-| Full paired comparisons | Deferred | Current MVP only includes SPY-relative BTC allocation outcomes. |
+| Broader asset universe | Partial | ETH, XRP, and gold proxy SGOL are loaded from Yahoo CSVs. BND/SHY were dropped from comparisons; more sources require approval. |
+| Real (CPI-adjusted) returns | Deferred | Pluggable via `--cpi-csv`; current run is nominal until an approved CPI source is loaded. |
 | Contributions profile | Deferred | Adds cashflow complexity after the engine is validated. |
 | Withdrawals and shortfall profile | Deferred | Important thesis test, but should follow the accumulation MVP. |
 | Bootstrap sequence-risk analysis | Deferred | Large complexity multiplier; needs stable core engine first. |
@@ -81,26 +85,34 @@ Latest generated MVP outputs:
 - `outputs/mvp_periods.csv`
 - `outputs/mvp_period_concentration.csv`
 - `outputs/mvp_horizon_percentiles.csv`
+- `outputs/mvp_legacy_percentiles.csv`
 - `outputs/mvp_mixed_portfolio_sharpe.csv`
+- `outputs/mvp_pair_correlations.csv`
+- `outputs/mvp_tail_comovement.csv`
+- `outputs/mvp_weekly_pair_correlations.csv`
+- `outputs/mvp_weekly_tail_comovement.csv`
+- `outputs/mvp_conditional_returns.csv`
+- `outputs/mvp_conditional_weekly_returns.csv`
+- `outputs/mvp_fan_5y.csv`
 - `outputs/mvp_report.md`
-- `outputs/mvp_total_return.svg`
-- `outputs/mvp_downside_risk.svg`
-- `outputs/mvp_spy_relative.svg`
-- `outputs/mvp_sharpe.svg`
-- `outputs/mvp_horizon_p10_initial_time_period.svg`
-- `outputs/mvp_horizon_median_initial_time_period.svg`
-- `outputs/mvp_horizon_p10_total_time_period.svg`
-- `outputs/mvp_horizon_median_total_time_period.svg`
-- `outputs/mvp_cdf_1y_initial_time_period.svg`
-- `outputs/mvp_cdf_3y_initial_time_period.svg`
-- `outputs/mvp_cdf_5y_initial_time_period.svg`
-- `outputs/mvp_cdf_1y_total_time_period.svg`
-- `outputs/mvp_cdf_3y_total_time_period.svg`
-- `outputs/mvp_cdf_5y_total_time_period.svg`
+- `outputs/mvp_total_return.svg`, `mvp_downside_risk.svg`, `mvp_spy_relative.svg`, `mvp_sharpe.svg`
+- `outputs/mvp_horizon_p10_{initial,total}_time_period.svg`
+- `outputs/mvp_horizon_median.svg` (initial solid vs total dotted on one chart)
+- `outputs/mvp_mixed_sharpe.svg`
+- `outputs/mvp_legacy_percentile_panels.svg` (five percentile panels stacked)
+- `outputs/mvp_legacy_diff_{spy_minus_sgol,btc_minus_spy,btc_minus_sgol}.svg`
+- `outputs/mvp_cdf_{1y,3y,5y}_{initial,total}_time_period.svg` (log axis, 0.5x-5x)
+- `outputs/mvp_corr_heatmap_{1y,3y}_{initial,total}_time_period.svg` (+ `_core3` 2014+ variants)
+- `outputs/mvp_tail_comovement_{1y,3y}_{initial,total}_time_period.svg` (+ `_core3` variants)
+- `outputs/mvp_conditional_{btc_usd,eth_usd,xrp_usd,spy,sgol}.svg` (+ `_core3` 2014+ variants for BTC/SPY/SGOL)
+- `outputs/mvp_corr_heatmap_weekly_{initial,total}_time_period.svg` (+ `_core3` total-period variant)
+- `outputs/mvp_tail_comovement_weekly_{initial,total}_time_period.svg` (+ `_core3` total-period variant)
+- `outputs/mvp_conditional_weekly_{btc_usd,eth_usd,xrp_usd,spy,sgol}.svg` (+ `_core3` BTC/SPY/SGOL variants)
+- `outputs/mvp_fan_5y_{90_5_5,80_10_10,70_15_15}.svg`, `mvp_fan_5y_compare.svg`
 
 The latest run used Yahoo Finance adjusted-close data for BTC-USD, SPY,
-ETH-USD, XRP-USD, SGOL, BND, and SHY. It is labeled nominal because CPI has
-been punted for the MVP.
+ETH-USD, XRP-USD, and SGOL. It is labeled nominal because CPI has been punted
+for the MVP.
 
 ## How The Code Works
 
@@ -122,7 +134,8 @@ been punted for the MVP.
    fit.
 2. Add approved CPI or local CPI data for real returns.
 3. Add approved cash/T-bill data for excess-return Sharpe.
-4. Add paired same-window comparisons across assets and mixed portfolios.
+4. Extend the same-window co-movement work into conditional drawdown tables
+   anchored on SPY and BTC stress windows.
 5. Add withdrawal/shortfall modeling and contribution profiles.
 6. Add robustness checks for rebalancing frequency, fees, taxes, and transaction
    costs.

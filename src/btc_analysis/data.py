@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import csv
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
+from calendar import monthrange
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -135,6 +136,97 @@ def aligned_returns(series: list[AssetSeries]) -> list[ReturnRow]:
         rows.append(ReturnRow(previous_day=previous, day=current, returns=returns))
 
     return rows
+
+
+def add_months(day: date, months: int) -> date:
+    """Shift a date forward by a number of calendar months, clamping the day."""
+    month_index = day.month - 1 + months
+    year = day.year + month_index // 12
+    month = month_index % 12 + 1
+    day_of_month = min(day.day, monthrange(year, month)[1])
+    return date(year, month, day_of_month)
+
+
+def rolling_calendar_returns(
+    prices: dict[date, float], months: int
+) -> list[tuple[date, date, float, float]]:
+    """Rolling cumulative returns over calendar-length windows.
+
+    For each available start date, the window ends on the first price on or
+    after ``start + months`` calendar months. Because windows are measured by
+    date rather than by row count, the result is consistent for assets that
+    trade ~365 days/year (crypto) and ~252 days/year (equities).
+
+    Returns ``(start, end, cumulative_return, years)`` tuples.
+    """
+    if months <= 0:
+        raise ValueError("months must be positive")
+
+    ordered_dates = sorted(prices)
+    results: list[tuple[date, date, float, float]] = []
+    for start in ordered_dates:
+        target = add_months(start, months)
+        index = bisect_left(ordered_dates, target)
+        if index >= len(ordered_dates):
+            # No date on or after the target; later starts cannot qualify either.
+            break
+        end = ordered_dates[index]
+        cumulative = prices[end] / prices[start] - 1.0
+        years = (end - start).days / 365.25
+        results.append((start, end, cumulative, years))
+    return results
+
+
+def month_end_series(asset: AssetSeries) -> AssetSeries:
+    """Resample an asset to one price per calendar month (last available date).
+
+    Each month is keyed by its *canonical* last calendar day (not the asset's own
+    last trading date) so that ``aligned_returns`` matches months across assets
+    whose month-ends fall on different weekdays (e.g. crypto trades weekends).
+    """
+    last_day_by_month: dict[tuple[int, int], date] = {}
+    for day in asset.prices:
+        key = (day.year, day.month)
+        if key not in last_day_by_month or day > last_day_by_month[key]:
+            last_day_by_month[key] = day
+    prices: dict[date, float] = {}
+    for (year, month), actual_day in last_day_by_month.items():
+        canonical = date(year, month, monthrange(year, month)[1])
+        prices[canonical] = asset.prices[actual_day]
+    return AssetSeries(
+        name=asset.name,
+        ticker=asset.ticker,
+        source=asset.source,
+        return_type=f"{asset.return_type} (month-end)",
+        currency=asset.currency,
+        prices=prices,
+    )
+
+
+def week_end_series(asset: AssetSeries) -> AssetSeries:
+    """Resample an asset to one price per ISO week (last available date).
+
+    Weeks are keyed by their canonical Sunday date so assets with different
+    trading calendars still align on the same week.
+    """
+    last_day_by_week: dict[tuple[int, int], date] = {}
+    for day in asset.prices:
+        iso_year, iso_week, _weekday = day.isocalendar()
+        key = (iso_year, iso_week)
+        if key not in last_day_by_week or day > last_day_by_week[key]:
+            last_day_by_week[key] = day
+    prices: dict[date, float] = {}
+    for (iso_year, iso_week), actual_day in last_day_by_week.items():
+        canonical = date.fromisocalendar(iso_year, iso_week, 7)
+        prices[canonical] = asset.prices[actual_day]
+    return AssetSeries(
+        name=asset.name,
+        ticker=asset.ticker,
+        source=asset.source,
+        return_type=f"{asset.return_type} (week-end)",
+        currency=asset.currency,
+        prices=prices,
+    )
 
 
 def load_cpi_index(path: Path) -> CpiIndex:
